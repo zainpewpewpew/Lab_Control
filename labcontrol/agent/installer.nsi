@@ -13,7 +13,8 @@
 ;   dist\agent.exe
 ;   install_service.ps1
 ;   admin_emergency_uninstall.ps1 (optional, bundled as recovery tool)
-;   console-cert.pem (optional, auto-imported when present)
+;   console-cert.pem (optional; copied to %ProgramData%\CadenceSec and pinned by the
+;                     agent. Never added to a Windows trust store: it is CA:TRUE.)
 
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
@@ -129,12 +130,8 @@ Section "Install"
   File /nonfatal "admin_emergency_uninstall.ps1"
   File /nonfatal "console-cert.pem"
 
-  ${If} ${FileExists} "$TEMP\CadenceSecSetup\console-cert.pem"
-    DetailPrint "Importing console certificate to Trusted Root…"
-    nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Certificate -FilePath \"$TEMP\CadenceSecSetup\console-cert.pem\" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null"'
-    Pop $0
-  ${EndIf}
-
+  ; install_service.ps1 pins this cert for the agent only, and removes the copy
+  ; that earlier builds put in Cert:\LocalMachine\Root.
   StrCpy $2 ""
   ${If} ${FileExists} "$TEMP\CadenceSecSetup\console-cert.pem"
     StrCpy $2 ' -CaCert "$TEMP\CadenceSecSetup\console-cert.pem"'

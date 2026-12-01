@@ -35,6 +35,22 @@ function Require-Admin {
 }
 Require-Admin
 
+# Setup.exe builds from commit b51eb37 added the console cert to the machine
+# Trusted Root store. That cert is self-signed with CA:TRUE, so whoever holds the
+# console key could mint HTTPS certificates this machine would trust for any site.
+# The agent never needed it: it pins $DataDir\console-cert.pem (copied below).
+# Remove exactly that certificate, matched by thumbprint, before anything else.
+$LegacyRootThumbprint = '352EE75ADBB40FC40F71F03551CC20976EA03FAA'
+try {
+  $legacyRoot = @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Thumbprint -eq $LegacyRootThumbprint })
+  if ($legacyRoot.Count -gt 0) {
+    $legacyRoot | Remove-Item -ErrorAction Stop
+    Write-Host "Removed legacy CadenceSec console certificate from Trusted Root ($LegacyRootThumbprint)."
+  }
+} catch {
+  Write-Warning "Could not remove legacy console certificate $LegacyRootThumbprint from Trusted Root: $_. Remove it manually: Remove-Item Cert:\LocalMachine\Root\$LegacyRootThumbprint"
+}
+
 $useExe = $false
 if ($AgentExe -ne "") {
   if (-not (Test-Path $AgentExe)) { throw "Agent executable tidak ditemukan: $AgentExe" }

@@ -20,6 +20,20 @@ Write-Warning "You are removing CadenceSec locally. This breaks the tamper seal;
 $ans = Read-Host "Type UNINSTALL to continue"
 if ($ans -ne 'UNINSTALL') { Write-Host "Aborted."; return }
 
+# Setup.exe builds from commit b51eb37 added the self-signed CA:TRUE console cert
+# to the machine Trusted Root store. Remove exactly that certificate first, so a
+# later failure in this script cannot leave it behind.
+$LegacyRootThumbprint = '352EE75ADBB40FC40F71F03551CC20976EA03FAA'
+try {
+  $legacyRoot = @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Thumbprint -eq $LegacyRootThumbprint })
+  if ($legacyRoot.Count -gt 0) {
+    $legacyRoot | Remove-Item -ErrorAction Stop
+    Write-Host "Removed legacy CadenceSec console certificate from Trusted Root ($LegacyRootThumbprint)."
+  }
+} catch {
+  Write-Warning "Could not remove legacy console certificate $LegacyRootThumbprint from Trusted Root: $_"
+}
+
 schtasks.exe /Delete /TN $WatchdogTask /F 2>$null | Out-Null
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
   sc.exe stop   $ServiceName | Out-Null
